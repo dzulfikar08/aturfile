@@ -40,7 +40,15 @@ Component's widgets and the Lucide icons). The window:
   top, and the empty field lists every command. Names only, never contents.
   Tab (or the Files switch) shows commands only; the choice is remembered.
 - **Sidebar** (resizable, Cmd-Alt-S): Favorites (standard folders and your
-  pins), Locations (mounted volumes with a capacity bar), Tools (Clean Up).
+  pins), Locations (mounted volumes with a capacity bar, network shares
+  included), Network (servers you connected to before), Tools (Clean Up).
+- **Remote folders** (Go > Connect to Server…, Cmd-Alt-K): open folders on
+  another Mac over SMB. Turn on File Sharing on that Mac; aturfile lists the
+  Macs sharing files on your network, or takes a name, an IP address or a
+  Tailscale name (`mac-mini`, `100.64.0.2`, `smb://mac-mini/Projects`).
+  macOS signs in (passwords stay in your Keychain) and mounts the share, so
+  every view, preview and file operation works on it; folders refresh every
+  few seconds. Right-click a share in the sidebar to disconnect.
 - **Toolbar**: back and forward, a breadcrumb path bar (click a folder to go;
   click empty space or press Cmd-L to type a path, `~` works), the view
   switcher, the filter field and the preview toggle.
@@ -57,7 +65,7 @@ Component's widgets and the Lucide icons). The window:
   rendered Markdown, folder totals, and the item's details.
 - **Status bar**: item count, selection count and size, free space, view.
 
-Settings (theme, density, view, panels, pins) live in
+Settings (theme, density, view, panels, pins, saved servers) live in
 `~/Library/Application Support/aturfile/settings.toml` (inside the container
 in the App Store build). The theme follows the system's light or dark mode
 until you pick one in the palette (Cmd-,).

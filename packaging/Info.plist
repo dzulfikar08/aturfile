@@ -25,5 +25,13 @@
     <string>public.app-category.utilities</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <!-- Remote folders: Connect to Server looks for Macs sharing files nearby
+         (Bonjour) and mounts their SMB shares. Shown in macOS's Local Network prompt. -->
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>aturfile looks for Macs sharing files on your network so you can open their folders.</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_smb._tcp</string>
+    </array>
 </dict>
 </plist>

@@ -36,7 +36,7 @@ The build number is the workflow run number.
 
 Still to do in App Store Connect before submitting: listing screenshots
 (1280x800 or larger), description, support and privacy policy URLs, privacy
-label "Data Not Collected" (no network at all), age rating 4+, and the Paid
+label "Data Not Collected" (the only network use is remote folders, to servers the user picks), age rating 4+, and the Paid
 Applications agreement, banking and tax (needed even to test the purchase in
 TestFlight).
 
@@ -109,4 +109,9 @@ The updater (`crates/af-update`, glue in `crates/af-app/src/workspace/update.rs`
 stages the download in `.aturfile-update` beside `aturfile.app`, so it needs
 write access to that folder (true for `/Applications` and `~/Applications`
 for admin users). The App Store build (`af_store::STORE_BUILD`) never runs
-it and makes no network requests.
+it; its only network use is remote folders (`com.apple.security.network.client`:
+Bonjour discovery and SMB shares the user connects to).
+
+Remote folders changed what the App Store listing may say: the description
+and review notes of 1.0.0 still claim "no network connections". Update both
+in the version that ships remote folders.

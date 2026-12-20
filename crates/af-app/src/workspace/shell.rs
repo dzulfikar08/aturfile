@@ -326,10 +326,24 @@ impl Workspace {
     pub(crate) fn render_grant(&self, folder: &Path, cx: &mut Context<Self>) -> AnyElement {
         let t = tokens(cx);
         let home = af_clean::paths::home();
+        let share = self.share_of(folder).map(|v| v.name.clone());
         let name = if folder == home {
             "your Home folder".to_string()
+        } else if let Some(share) = &share {
+            format!("\u{201c}{share}\u{201d}")
         } else {
             af_fs::location::display(folder, &home)
+        };
+        let hint: SharedString = match &share {
+            Some(share) => format!(
+                "macOS asks you to choose each folder an App Store app may open. \
+                 In the panel, choose \u{201c}{share}\u{201d} under Locations once; \
+                 aturfile remembers it for the next time you connect."
+            )
+            .into(),
+            None => "macOS asks you to choose each folder an App Store app may open. \
+                     Choose your Home folder once to browse and clean everything in it."
+                .into(),
         };
         v_flex()
             .size_full()
@@ -362,10 +376,7 @@ impl Workspace {
                     .max_w(px(440.))
                     .text_center()
                     .text_color(t.fg_muted)
-                    .child(
-                        "macOS asks you to choose each folder an App Store app may open. \
-                         Choose your Home folder once to browse and clean everything in it.",
-                    ),
+                    .child(hint),
             )
             .child(
                 Button::new("grant")

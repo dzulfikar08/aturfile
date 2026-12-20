@@ -7,6 +7,7 @@ mod fileops;
 mod icons;
 mod list;
 mod menus;
+mod network;
 mod palette;
 mod preview;
 mod sheet;
@@ -48,7 +49,7 @@ pub struct StartOptions {
     pub palette: bool,
     /// Open the search dialog with this query.
     pub search: Option<String>,
-    /// Open a sheet: `about` or `pro`.
+    /// Open a sheet: `about`, `pro` or `connect`.
     pub sheet: Option<String>,
 }
 
@@ -97,6 +98,11 @@ pub struct Workspace {
     pub(crate) watch: watch::Watch,
     /// Folders the App Sandbox lets us read (unused outside the sandbox).
     pub(crate) grants: af_mac::Grants,
+    /// The Connect to Server sheet's state, kept between openings.
+    pub(crate) connect: Option<network::Connect>,
+    /// Give the file list the keyboard on the next frame (after a sheet
+    /// closed, possibly from a task, which has no window).
+    pub(crate) focus_list_next_frame: bool,
     /// A message for the status bar ("Moved 3 items to Trash").
     pub(crate) notice: Option<SharedString>,
     /// A right-click landed on a row (the background menu stays shut).
@@ -111,6 +117,7 @@ pub struct Workspace {
     debug_last: Option<String>,
     _subscriptions: Vec<Subscription>,
     _poll: Task<()>,
+    _remote_poll: Task<()>,
 }
 
 impl Workspace {
@@ -179,6 +186,8 @@ impl Workspace {
             ops,
             watch: watch::Watch::new(cx),
             grants: af_mac::Grants::restore(),
+            connect: None,
+            focus_list_next_frame: false,
             notice: None,
             right_click_on_row: false,
             pending_select: None,
@@ -187,6 +196,7 @@ impl Workspace {
             debug_last: None,
             _subscriptions: subscriptions,
             _poll: poll,
+            _remote_poll: Self::poll_remote_folders(cx),
             settings,
         };
         if opts.preview {
@@ -203,6 +213,7 @@ impl Workspace {
         match opts.sheet.as_deref() {
             Some("about") => this.open_sheet(sheet::Sheet::About, cx),
             Some("pro") => this.open_sheet(sheet::Sheet::Pro, cx),
+            Some("connect") => this.open_connect(window, cx),
             _ => {}
         }
         if let Some(query) = opts.search {
@@ -845,6 +856,15 @@ impl Workspace {
     ) {
         self.check_for_updates(true, cx);
     }
+    fn on_connect_to_server(
+        &mut self,
+        _: &ConnectToServer,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_connect(window, cx);
+    }
+
     fn on_show_about(&mut self, _: &ShowAbout, _: &mut Window, cx: &mut Context<Self>) {
         self.open_sheet(sheet::Sheet::About, cx);
     }
@@ -1271,6 +1291,9 @@ impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         window.set_rem_size(REM);
         self.debug_metrics(window);
+        if std::mem::take(&mut self.focus_list_next_frame) {
+            self.focus_list(window, cx);
+        }
         self.sync_filter(window, cx);
         self.sync_watches();
         let title = self.tab().title();
@@ -1300,6 +1323,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_toggle_palette))
             .on_action(cx.listener(Self::on_show_commands))
             .on_action(cx.listener(Self::on_show_about))
+            .on_action(cx.listener(Self::on_connect_to_server))
             .on_action(cx.listener(Self::on_check_for_updates))
             .on_action(cx.listener(Self::on_open_settings))
             .on_action(cx.listener(Self::on_cancel))

@@ -1,5 +1,5 @@
-//! Small modal sheets over the window: About, and Pro (in App Store builds,
-//! shown when a Pro feature is used).
+//! Small modal sheets over the window: About, Pro (in App Store builds,
+//! shown when a Pro feature is used) and Connect to Server.
 
 use af_ui::assets::APP_ICON;
 use af_ui::metrics::*;
@@ -17,6 +17,7 @@ use crate::pro;
 pub(crate) enum Sheet {
     About,
     Pro,
+    Connect,
 }
 
 /// What Pro adds in App Store builds.
@@ -37,6 +38,8 @@ impl Workspace {
 
     pub(crate) fn close_sheet(&mut self, cx: &mut Context<Self>) {
         if self.sheet.take().is_some() {
+            // The sheet may have had the keyboard (Connect's address field).
+            self.focus_list_next_frame = true;
             cx.notify();
         }
     }
@@ -57,7 +60,10 @@ impl Workspace {
         let body = match sheet {
             Sheet::About => self.about_body(cx).into_any_element(),
             Sheet::Pro => self.pro_body(cx).into_any_element(),
+            Sheet::Connect => self.connect_body(cx),
         };
+        let with_icon = sheet != Sheet::Connect;
+        let width = if with_icon { px(380.) } else { px(460.) };
         Some(
             div()
                 .id("sheet-scrim")
@@ -76,7 +82,7 @@ impl Workspace {
                 .child(
                     v_flex()
                         .id("sheet")
-                        .w(px(380.))
+                        .w(width)
                         .p(SPACE_9)
                         .gap(SPACE_6)
                         .items_center()
@@ -86,7 +92,7 @@ impl Workspace {
                         .border_color(t.border_strong)
                         .shadow(t.shadow(Elevation::Modal))
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .child(img(APP_ICON).size(px(88.)))
+                        .when(with_icon, |d| d.child(img(APP_ICON).size(px(88.))))
                         .child(body),
                 )
                 .into_any_element(),

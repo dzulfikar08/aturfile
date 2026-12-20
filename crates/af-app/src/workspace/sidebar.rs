@@ -1,5 +1,6 @@
 //! The sidebar: Favorites (standard folders plus pins), Locations (mounted
-//! volumes with a capacity bar) and Tools.
+//! volumes with a capacity bar, network shares included), Network (saved
+//! servers not connected now, and Connect to Server) and Tools.
 
 use std::path::PathBuf;
 
@@ -130,6 +131,7 @@ impl Workspace {
             let target = vol.path.clone();
             let menu_path = vol.path.clone();
             let menu_ws = ws.clone();
+            let remote = vol.remote.is_some();
             let row = dnd::drop_target(
                 self.sidebar_row(("volume", i), active, cx),
                 vol.path.clone(),
@@ -141,6 +143,8 @@ impl Workspace {
                     .child(
                         Icon::new(if vol.is_root {
                             IconName::HardDrive
+                        } else if remote {
+                            IconName::Server
                         } else {
                             IconName::Usb
                         })
@@ -175,11 +179,52 @@ impl Workspace {
                         ws.focus_list(window, cx);
                     }))
                     .context_menu(move |menu: PopupMenu, _, _| {
-                        place_menu(menu, &menu_ws, menu_path.clone(), false)
+                        let menu = place_menu(menu, &menu_ws, menu_path.clone(), false);
+                        if remote {
+                            disconnect_item(menu, &menu_ws, menu_path.clone())
+                        } else {
+                            menu
+                        }
                     })
                     .into_any_element(),
             );
         }
+
+        let mut network: Vec<AnyElement> = Vec::new();
+        for (i, url) in self.offline_servers().into_iter().enumerate() {
+            let label = af_mac::network::server_label(&url);
+            let menu_ws = ws.clone();
+            let menu_url = url.clone();
+            network.push(
+                self.sidebar_row(("server", i), false, cx)
+                    .child(
+                        Icon::new(IconName::Server)
+                            .size(ICON_MD)
+                            .text_color(t.fg_dim),
+                    )
+                    .child(div().flex_1().min_w_0().truncate().child(label))
+                    .on_click(cx.listener(move |ws, _: &ClickEvent, _, cx| {
+                        ws.connect_to(url.clone(), cx);
+                    }))
+                    .context_menu(move |menu: PopupMenu, _, _| {
+                        server_menu(menu, &menu_ws, menu_url.clone())
+                    })
+                    .into_any_element(),
+            );
+        }
+        network.push(
+            self.sidebar_row("connect-server", false, cx)
+                .child(Icon::new(IconName::Plus).size(ICON_MD).text_color(t.fg_dim))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child("Connect to Server\u{2026}"),
+                )
+                .on_click(cx.listener(|ws, _: &ClickEvent, window, cx| ws.open_connect(window, cx)))
+                .into_any_element(),
+        );
 
         let cleanup_active = !on_files;
         let section = |label: &'static str, cx: &App| {
@@ -205,6 +250,8 @@ impl Workspace {
             .when(!locations.is_empty(), |d| {
                 d.child(section("Locations", cx)).children(locations)
             })
+            .child(section("Network", cx))
+            .children(network)
             .child(section("Tools", cx))
             .child(
                 self.sidebar_row("cleanup", cleanup_active, cx)
@@ -261,4 +308,36 @@ fn place_menu(
     } else {
         menu
     }
+}
+
+/// "Disconnect" under a network share's menu.
+fn disconnect_item(menu: PopupMenu, ws: &WeakEntity<Workspace>, path: PathBuf) -> PopupMenu {
+    let ws = ws.clone();
+    menu.separator().item(
+        PopupMenuItem::new("Disconnect")
+            .icon(IconName::Unplug)
+            .on_click(move |_, _, cx| {
+                let _ = ws.update(cx, |ws, cx| ws.disconnect(path.clone(), cx));
+            }),
+    )
+}
+
+/// Right-click on a saved server that isn't connected.
+fn server_menu(menu: PopupMenu, ws: &WeakEntity<Workspace>, url: String) -> PopupMenu {
+    let connect = {
+        let (ws, url) = (ws.clone(), url.clone());
+        PopupMenuItem::new("Connect")
+            .icon(IconName::Server)
+            .on_click(move |_, _, cx| {
+                let _ = ws.update(cx, |ws, cx| ws.connect_to(url.clone(), cx));
+            })
+    };
+    let ws = ws.clone();
+    menu.item(connect).separator().item(
+        PopupMenuItem::new("Forget Server")
+            .icon(IconName::Trash)
+            .on_click(move |_, _, cx| {
+                let _ = ws.update(cx, |ws, cx| ws.forget_server(&url, cx));
+            }),
+    )
 }

@@ -1,6 +1,6 @@
 [package]
 name = "af-mac"
-description = "aturfile's macOS glue: real home folder, Trash with Put Back, App Sandbox folder grants"
+description = "aturfile's macOS glue: real home folder, Trash with Put Back, App Sandbox folder grants, remote folders"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,7 +12,7 @@ libc.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSError", "NSFileManager", "NSString", "NSURL"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSError", "NSFileManager", "NSHost", "NSString", "NSURL"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWorkspace", "NSRunningApplication", "block2"] }
 
 [dev-dependencies]

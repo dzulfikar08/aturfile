@@ -8,10 +8,12 @@
 //!   security-scoped bookmarks so the sandboxed app can reach them next launch.
 //! - [`volumes`] and [`space`]: mounted disks and their capacity.
 //! - [`apps_for`] and [`open_with`]: Open With.
+//! - [`network`]: remote folders (SMB shares on other Macs).
 
 use std::io;
 use std::path::{Path, PathBuf};
 
+pub mod network;
 mod open_with;
 
 pub use open_with::{OpenApp, apps_for, open_with};
@@ -101,6 +103,8 @@ pub struct Volume {
     pub free: u64,
     /// The disk the system runs from.
     pub is_root: bool,
+    /// For a network share: the server it comes from (`smb://user@host/Share`).
+    pub remote: Option<String>,
 }
 
 /// Capacity of the volume holding `path`: `(total, available)` bytes, the
@@ -141,12 +145,18 @@ pub fn volumes() -> Vec<Volume> {
             return;
         }
         if let Some((total, free)) = space(&path).filter(|(t, _)| *t > 0) {
+            let remote = if is_root {
+                None
+            } else {
+                network::remote_url(&path)
+            };
             out.push(Volume {
                 name,
                 path,
                 total,
                 free,
                 is_root,
+                remote,
             });
         }
     };
@@ -232,6 +242,21 @@ impl Grants {
     /// Whether `path` is inside a granted folder (always true unsandboxed).
     pub fn covers(&self, path: &Path) -> bool {
         !is_sandboxed() || self.active.iter().any(|a| path.starts_with(&a.path))
+    }
+
+    /// Pick up saved grants that couldn't be resolved before, such as a
+    /// network share that wasn't mounted at launch.
+    pub fn reload(&mut self) {
+        if !is_sandboxed() {
+            return;
+        }
+        for blob in read_blobs(&self.file) {
+            if let Some(access) = imp::resolve(&blob)
+                && !self.active.iter().any(|a| a.path == access.path)
+            {
+                self.active.push(access);
+            }
+        }
     }
 
     /// Remember `path`, just chosen by the user in an open panel. Call it in
@@ -345,7 +370,11 @@ mod imp {
         let url = unsafe {
             NSURL::URLByResolvingBookmarkData_options_relativeToURL_bookmarkDataIsStale_error(
                 &data,
-                NSURLBookmarkResolutionOptions::WithSecurityScope,
+                // Never mount a share or show UI just to resolve a grant:
+                // shares come back through Connect to Server.
+                NSURLBookmarkResolutionOptions::WithSecurityScope
+                    | NSURLBookmarkResolutionOptions::WithoutUI
+                    | NSURLBookmarkResolutionOptions::WithoutMounting,
                 None,
                 &mut stale,
             )
