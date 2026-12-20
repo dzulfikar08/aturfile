@@ -409,8 +409,12 @@ mod imp {
             return Vec::new();
         }
         let fd = unsafe { DNSServiceRefSockFD(sd) };
+        if fd < 0 {
+            unsafe { DNSServiceRefDeallocate(sd) };
+            return found;
+        }
         let deadline = Instant::now() + wait;
-        while fd >= 0 {
+        loop {
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 break;
@@ -440,11 +444,25 @@ mod imp {
         found
     }
 
+    #[link(name = "SystemConfiguration", kind = "framework")]
+    unsafe extern "C" {
+        fn SCDynamicStoreCopyComputerName(
+            store: *const c_void,
+            encoding: *mut u32,
+        ) -> *const c_void;
+    }
+
     /// This Mac's name as Bonjour advertises it ("Allicia's MacBook Air").
     pub fn computer_name() -> Option<String> {
-        objc2_foundation::NSHost::currentHost()
-            .localizedName()
-            .map(|n| n.to_string())
+        // SAFETY: a null store means the default one; the result is a +1
+        // CFStringRef (toll-free bridged to NSString) or null.
+        let name =
+            unsafe { SCDynamicStoreCopyComputerName(std::ptr::null(), std::ptr::null_mut()) };
+        if name.is_null() {
+            return None;
+        }
+        let name: Option<Retained<NSString>> = unsafe { Retained::from_raw(name as *mut NSString) };
+        name.map(|n| n.to_string())
     }
 }
 
