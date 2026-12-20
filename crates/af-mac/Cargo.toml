@@ -1,6 +1,6 @@
 [package]
 name = "af-mac"
-description = "aturfile's macOS glue: real home folder, Trash with Put Back, App Sandbox folder grants"
+description = "aturfile's macOS glue: real home folder, Trash with Put Back, App Sandbox folder grants, remote folders"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

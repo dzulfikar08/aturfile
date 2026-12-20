@@ -10,7 +10,7 @@
 //!     --density compact|airy
 //!     --palette              open the command list
 //!     --search QUERY         open the search dialog with QUERY
-//!     --sheet about|pro      open the About or Pro sheet
+//!     --sheet about|pro|connect  open the About, Pro or Connect to Server sheet
 //!     --window WxH           window size in points
 //!     --version              print `aturfile <version>` and exit
 //! ```
@@ -142,6 +142,7 @@ fn menus() -> Vec<Menu> {
             MenuItem::action("Enclosing Folder", Parent),
             MenuItem::action("Home", GoHome),
             MenuItem::action("Go to Folder\u{2026}", EditLocation),
+            MenuItem::action("Connect to Server\u{2026}", ConnectToServer),
             MenuItem::separator(),
             MenuItem::action("Next Tab", NextTab),
             MenuItem::action("Previous Tab", PrevTab),

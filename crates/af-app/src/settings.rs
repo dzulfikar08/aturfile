@@ -5,6 +5,9 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+/// How many servers the sidebar remembers.
+pub const MAX_SERVERS: usize = 8;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -28,6 +31,9 @@ pub struct Settings {
     /// Check for updates once a day (Developer ID builds; the App Store
     /// updates its own).
     pub auto_update: bool,
+    /// Servers connected to before (`smb://` URLs), newest first: the
+    /// sidebar's Network section offers them again.
+    pub servers: Vec<String>,
 }
 
 impl Default for Settings {
@@ -46,6 +52,7 @@ impl Default for Settings {
             pins: Vec::new(),
             palette_files: true,
             auto_update: true,
+            servers: Vec::new(),
         }
     }
 }
@@ -86,6 +93,17 @@ impl Settings {
         self.pins.iter().any(|p| p == path)
     }
 
+    /// Keep `url` at the top of the saved servers (at most [`MAX_SERVERS`]).
+    pub fn remember_server(&mut self, url: &str) {
+        self.servers.retain(|s| !s.eq_ignore_ascii_case(url));
+        self.servers.insert(0, url.to_owned());
+        self.servers.truncate(MAX_SERVERS);
+    }
+
+    pub fn forget_server(&mut self, url: &str) {
+        self.servers.retain(|s| s != url);
+    }
+
     /// Pin or unpin `path`; returns whether it is pinned now.
     pub fn toggle_pin(&mut self, path: &Path) -> bool {
         if self.is_pinned(path) {
@@ -114,6 +132,12 @@ mod tests {
         s.save_to(&file).unwrap();
         assert_eq!(Settings::load_from(&file), s);
         assert!(!s.toggle_pin(Path::new("/tmp")));
+        s.remember_server("smb://a");
+        s.remember_server("smb://b");
+        s.remember_server("SMB://A");
+        assert_eq!(s.servers, ["SMB://A", "smb://b"]);
+        s.forget_server("smb://b");
+        assert_eq!(s.servers, ["SMB://A"]);
         std::fs::write(&file, "theme = [not toml").unwrap();
         assert_eq!(Settings::load_from(&file), Settings::default());
         // Old files missing new keys still load.

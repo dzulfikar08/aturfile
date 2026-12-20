@@ -19,6 +19,7 @@ icon_assets!(
         HardDrive,
         Usb,
         Server,
+        Unplug,
         Pin,
         PinOff,
         BrushCleaning,
